@@ -11,6 +11,19 @@ import { StatusBar } from '../../common/StatusBar';
 
 const TAG: string = 'DecodeBarcode';
 
+async function openImageSource(uri: string): Promise<image.ImageSource> {
+  const file: fileIo.File = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY);
+  try {
+    return image.createImageSource(file.fd);
+  } finally {
+    try {
+      await fileIo.close(file);
+    } catch (error) {
+      Logger.error(TAG, `Failed to close file. Code: ${error.code}.`);
+    }
+  }
+}
+
 @Entry
 @Component
 struct DecodeBarcode {
@@ -31,19 +44,13 @@ struct DecodeBarcode {
               photoOption.isEditSupported = false;
               let photoPicker = new photoAccessHelper.PhotoViewPicker();
 
-              photoPicker.select(photoOption).then((photoResult) => {
+              photoPicker.select(photoOption).then(async (photoResult: photoAccessHelper.PhotoSelectResult): Promise<void> => {
                 Logger.info(TAG, `photoResult: ${JSON.stringify(photoResult)}.`);
                 let infoW: number = 0;
                 let infoH: number = 0;
                 if (photoResult.photoUris[0].length > 0) {
                   try {
-                    let file = fileIo.openSync(photoResult.photoUris[0], fileIo.OpenMode.READ_ONLY);
-                    const imageSourceApi = image.createImageSource(file.fd);
-                    try {
-                      fileIo.closeSync(file);
-                    } catch (error) {
-                      Logger.error(TAG, `Failed to closeSync. Code: ${error.code}.`);
-                    }
+                    const imageSourceApi: image.ImageSource = await openImageSource(photoResult.photoUris[0]);
                     if (imageSourceApi) {
                       imageSourceApi.getImageInfo(0, (error: BusinessError, imageInfo) => {
                         imageSourceApi.release().then(() => {
